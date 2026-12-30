@@ -113,14 +113,14 @@ def kNN(epoch, net, lemniscate, trainloader, testloader, K, sigma, recompute_mem
             retrieval_one_hot.scatter_(1, retrieval.view(-1, 1), 1)
             yd_transform = yd.clone().div_(sigma).exp_()
             probs = torch.sum(torch.mul(retrieval_one_hot.view(batchSize, -1 , C), yd_transform.view(batchSize, -1, 1)), 1)
-            _, predictions = probs.sort(1, True)
+            scores, predictions = probs.sort(1, True)
 
-            # Find which predictions match the target
-            correct = predictions.eq(targets.data.view(-1,1))
+            # Classes with no votes must not fill unused top-5 slots.
+            correct = predictions.eq(targets.data.view(-1,1)) & scores.gt(0)
             cls_time.update(time.time() - end)
 
             top1 = top1 + correct.narrow(1,0,1).sum().item()
-            top5 = top5 + correct.narrow(1,0,5).sum().item()
+            top5 = top5 + correct[:, :5].sum().item()
 
             total += targets.size(0)
 
